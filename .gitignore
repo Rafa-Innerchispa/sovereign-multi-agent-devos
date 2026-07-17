@@ -1,0 +1,8 @@
+# Ignorar archivos locales de entorno y dependencias
+.env
+venv/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+.vscode/
