@@ -28,28 +28,28 @@ PENDING_MISSIONS: Dict[str, Dict[str, Any]] = {}
 
 SYSTEM_MSGS = {
     "es": {
-        "orch_analyzing": "🕵️‍♂️ <b>Orquestador (qwen2.5:14b)</b> está analizando la orden: \"{command}\"...",
-        "net_evaluating": "🌐 <b>NetExpert (qwen2.5-coder:7b - Redes SRE)</b> está evaluando la topología de la infraestructura...",
-        "net_specialist": "🌐 <b>NetExpert (Especialista en Redes)</b>:<br>{response}",
-        "db_formulating": "🗄️ <b>DBExpert (qwen2.5:14b - Base de Datos)</b> está formulando una réplica para alta disponibilidad...",
-        "db_specialist": "🗄️ <b>DBExpert (Especialista en Base de Datos)</b>:<br>{response}",
-        "arb_negotiation": "⚖️ <b>Árbitro SRE (qwen2.5:14b)</b> ha detectado un conflicto de arquitectura entre NetExpert y DBExpert. Abriendo negociación...",
+        "orch_analyzing": "🕵️‍♂️ <b>{model}</b> está analizando la orden: \"{command}\"...",
+        "net_evaluating": "🌐 <b>{model}</b> está evaluando la topología de la infraestructura...",
+        "net_specialist": "🌐 <b>{model}</b>:<br>{response}",
+        "db_formulating": "🗄️ <b>{model}</b> está formulando una réplica para alta disponibilidad...",
+        "db_specialist": "🗄️ <b>{model}</b>:<br>{response}",
+        "arb_negotiation": "⚖️ <b>{model}</b> ha detectado un conflicto de arquitectura. Abriendo negociación...",
         "consolidated_success": "🏆 <b>Receta consolidada de DevOps generada con éxito.</b><br>ID: <code>{mission_id}</code><br>La receta requiere <b>Aprobación Humana (HITL)</b> antes de ejecutarse.",
         "approved": "✅ <b>MISIÓN APROBADA POR RAFAEL</b>. Ejecutando receta SRE...",
         "rejected": "❌ <b>MISIÓN RECHAZADA POR RAFAEL</b>. Ejecutando rollback...",
-        "diagnostic_logs": "📊 <b>Salida en Tiempo Real del Diagnóstico del Servidor</b>:<br><pre class='bg-black p-2 rounded text-[10px] mono'>{output}</pre>"
+        "diagnostic_logs": "📊 <b>Salida en Tiempo Real del Diagnóstico del Servidor (ss -tulpn)</b>:<br><pre class='bg-black p-2 rounded text-[10px] mono'>{output}</pre>"
     },
     "en": {
-        "orch_analyzing": "🕵️‍♂️ <b>Orchestrator (qwen2.5:14b)</b> is analyzing request: \"{command}\"...",
-        "net_evaluating": "🌐 <b>NetExpert (qwen2.5-coder:7b - SRE Network)</b> is evaluating the infrastructure topology...",
-        "net_specialist": "🌐 <b>NetExpert (Network Specialist)</b>:<br>{response}",
-        "db_formulating": "🗄️ <b>DBExpert (qwen2.5:14b - Database)</b> is formulating a replica for high availability...",
-        "db_specialist": "🗄️ <b>DBExpert (Database Specialist)</b>:<br>{response}",
-        "arb_negotiation": "⚖️ <b>SRE Arbitrator (qwen2.5:14b)</b> has detected an architecture conflict between NetExpert & DBExpert. Opening negotiation...",
+        "orch_analyzing": "🕵️‍♂️ <b>{model}</b> is analyzing request: \"{command}\"...",
+        "net_evaluating": "🌐 <b>{model}</b> is evaluating the infrastructure topology...",
+        "net_specialist": "🌐 <b>{model}</b>:<br>{response}",
+        "db_formulating": "🗄️ <b>{model}</b> is formulating a replica for high availability...",
+        "db_specialist": "🗄️ <b>{model}</b>:<br>{response}",
+        "arb_negotiation": "⚖️ <b>{model}</b> has detected an architecture conflict. Opening negotiation...",
         "consolidated_success": "🏆 <b>Consolidated DevOps Recipe compiled successfully.</b><br>ID: <code>{mission_id}</code><br>The recipe requires <b>Human Approval (HITL)</b> before deployment.",
         "approved": "✅ <b>MISSION APPROVED BY RAFAEL</b>. Running deployment recipe...",
         "rejected": "❌ <b>MISSION REJECTED BY RAFAEL</b>. Rollback executed.",
-        "diagnostic_logs": "📊 <b>Real-Time SRE Diagnostic Output from Server</b>:<br><pre class='bg-black p-2 rounded text-[10px] mono'>{output}</pre>"
+        "diagnostic_logs": "📊 <b>Real-Time SRE Diagnostic Output from Server (ss -tulpn)</b>:<br><pre class='bg-black p-2 rounded text-[10px] mono'>{output}</pre>"
     }
 }
 
@@ -180,9 +180,20 @@ async def execute_mission(payload: MissionPayload):
             raise HTTPException(status_code=400, detail="Security validation failed.")
 
     # 1. Triage & Lectura de Evidencias de tu Servidor Real
+    if coordinator.cloud_enabled:
+        orch_model = "Orquestador (qwen-max - Qwen Cloud)" if lang == "es" else "Orchestrator (qwen-max - Qwen Cloud)"
+        net_model = "NetExpert (qwen-turbo - Qwen Cloud)" if lang == "es" else "NetExpert (qwen-turbo - Qwen Cloud)"
+        db_model = "DBExpert (qwen-plus - Qwen Cloud)" if lang == "es" else "DBExpert (qwen-plus - Qwen Cloud)"
+        arb_model = "Árbitro SRE (qwen-max - Qwen Cloud)" if lang == "es" else "SRE Arbitrator (qwen-max - Qwen Cloud)"
+    else:
+        orch_model = "Orquestador (qwen2.5:14b - Ollama Local)" if lang == "es" else "Orchestrator (qwen2.5:14b - Ollama Local)"
+        net_model = "NetExpert (qwen2.5-coder:7b - Ollama Local)" if lang == "es" else "NetExpert (qwen2.5-coder:7b - Ollama Local)"
+        db_model = "DBExpert (qwen2.5:14b - Ollama Local)" if lang == "es" else "DBExpert (qwen2.5:14b - Ollama Local)"
+        arb_model = "Árbitro SRE (qwen2.5:14b - Ollama Local)" if lang == "es" else "SRE Arbitrator (qwen2.5:14b - Ollama Local)"
+
     await manager.broadcast({
         "type": "system",
-        "message": SYSTEM_MSGS[lang]["orch_analyzing"].format(command=command),
+        "message": SYSTEM_MSGS[lang]["orch_analyzing"].format(command=command, model=orch_model),
         "timestamp": timestamp,
         "agent": "Orchestrator"
     })
@@ -202,7 +213,7 @@ async def execute_mission(payload: MissionPayload):
     # DBExpert quiere exponer puertos para clusters y evitar bloqueos en Mongo.
     
     net_system = (
-        f"You are NetExpert (qwen2.5-coder:7b), SRE Security Specialist.\n"
+        f"You are NetExpert ({net_model}), SRE Security Specialist.\n"
         f"Your philosophy: High-security containment. All ports not strictly in use must be firewalled. "
         f"Database ports should NEVER be exposed, and active conflicts must be solved by immediate service teardown.\n"
         f"Analyze the request: '{command}' and evidence: {evidence_text}.\n"
@@ -211,7 +222,7 @@ async def execute_mission(payload: MissionPayload):
     
     await manager.broadcast({
         "type": "agent_turn",
-        "message": SYSTEM_MSGS[lang]["net_evaluating"],
+        "message": SYSTEM_MSGS[lang]["net_evaluating"].format(model=net_model),
         "timestamp": timestamp,
         "agent": "NetExpert"
     })
@@ -220,14 +231,14 @@ async def execute_mission(payload: MissionPayload):
 
     await manager.broadcast({
         "type": "agent_turn",
-        "message": SYSTEM_MSGS[lang]["net_specialist"].format(response=net_response),
+        "message": SYSTEM_MSGS[lang]["net_specialist"].format(response=net_response, model=net_model),
         "timestamp": timestamp,
         "agent": "NetExpert"
     })
 
     # DBExpert (qwen2.5) replica defendiendo disponibilidad
     db_system = (
-        f"You are DBExpert (qwen2.5:14b), Database Architect.\n"
+        f"You are DBExpert ({db_model}), Database Architect.\n"
         f"Your philosophy: High availability and performance. Database clusters need open ports and zero-blocking network bridges. "
         f"Firewall isolation proposed by NetExpert will cause database heartbeat timeouts.\n"
         f"Disagree politely with NetExpert's isolation plan and propose a performance-first schema.\n"
@@ -236,7 +247,7 @@ async def execute_mission(payload: MissionPayload):
     
     await manager.broadcast({
         "type": "agent_turn",
-        "message": SYSTEM_MSGS[lang]["db_formulating"],
+        "message": SYSTEM_MSGS[lang]["db_formulating"].format(model=db_model),
         "timestamp": timestamp,
         "agent": "DBExpert"
     })
@@ -245,7 +256,7 @@ async def execute_mission(payload: MissionPayload):
 
     await manager.broadcast({
         "type": "agent_turn",
-        "message": SYSTEM_MSGS[lang]["db_specialist"].format(response=db_response),
+        "message": SYSTEM_MSGS[lang]["db_specialist"].format(response=db_response, model=db_model),
         "timestamp": timestamp,
         "agent": "DBExpert"
     })
@@ -253,7 +264,7 @@ async def execute_mission(payload: MissionPayload):
     # 3. Detección de Desacuerdo & Arbitraje SRE (Ollama qwen2.5:14b)
     await manager.broadcast({
         "type": "system",
-        "message": SYSTEM_MSGS[lang]["arb_negotiation"],
+        "message": SYSTEM_MSGS[lang]["arb_negotiation"].format(model=arb_model),
         "timestamp": timestamp,
         "agent": "Arbitrator"
     })
