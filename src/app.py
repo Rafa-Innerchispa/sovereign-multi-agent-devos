@@ -90,7 +90,16 @@ from fastapi import Request
 async def root(request: Request):
     # Renderizar index.html pasando el diccionario de contexto correcto de Starlette
     try:
-        return templates.TemplateResponse(request=request, name="index.html")
+        qwen_cloud_enabled = os.getenv("QWEN_CLOUD_ENABLED", "false").lower() == "true"
+        active_engine = "Qwen Cloud (Alibaba)" if qwen_cloud_enabled else "Ollama Local (GPU)"
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={
+                "active_engine": active_engine,
+                "qwen_cloud_enabled": qwen_cloud_enabled
+            }
+        )
     except Exception as e:
         import traceback
         logger.error(traceback.format_exc())
