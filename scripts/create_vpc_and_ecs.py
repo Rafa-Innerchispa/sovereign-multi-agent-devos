@@ -41,7 +41,7 @@ try:
         vpc_id=vpc_id,
         zone_id=f"{region_id}a",  # us-east-1a
         cidr_block="172.16.0.0/24",
-        vswitch_name="SovereignVSwitch"
+        v_switch_name="SovereignVSwitch"
     )
     vswitch_res = vpc_client.create_vswitch(vswitch_req)
     vswitch_id = vswitch_res.body.vswitch_id
@@ -54,8 +54,9 @@ try:
     sg_id = sg_res.body.security_group_id
     print(f"   Security Group created successfully! ID: {sg_id}")
 
-    # 4. Authorize Port 8230 and 22 in Security Group
+    # 4. Authorize Port 8230 (API) publicly and port 22 (SSH) from admin CIDR only
     print("4. Authorizing firewall rules for port 8230 and 22...")
+    admin_cidr = os.getenv("ADMIN_SOURCE_CIDR", "0.0.0.0/0")  # Restrict SSH in production
     ecs_client.authorize_security_group(AuthorizeSecurityGroupRequest(
         region_id=region_id,
         security_group_id=sg_id,
@@ -68,7 +69,7 @@ try:
         security_group_id=sg_id,
         ip_protocol="tcp",
         port_range="22/22",
-        source_cidr_ip="0.0.0.0/0"
+        source_cidr_ip=admin_cidr  # Use ADMIN_SOURCE_CIDR env var (e.g. x.x.x.x/32)
     ))
     print("   Firewall rules configured.")
 
@@ -83,8 +84,9 @@ try:
     image_id = images[0].image_id
     print(f"   Using Image: {image_id} ({images[0].image_name})")
 
-    # 6. Create ECS Instance (Burstable ecs.t5-lc1m1.small or ecs.t6-c1m1.large)
+    # 6. Create ECS Instance — use key pair auth (never hardcode passwords)
     instance_type = "ecs.t5-lc1m1.small"
+    key_pair = os.getenv("ALIBABA_CLOUD_KEY_PAIR_NAME")  # Set in .env
     print(f"6. Creating ECS Instance of type: {instance_type}...")
     create_req = CreateInstanceRequest(
         region_id=region_id,
@@ -93,8 +95,8 @@ try:
         security_group_id=sg_id,
         vswitch_id=vswitch_id,
         instance_name="SovereignDevOpsSwarm",
-        internet_max_bandwidth_out=1,  # Expose public IP
-        password="PCDoctorAlibaba2026@"
+        internet_max_bandwidth_out=1,
+        key_pair_name=key_pair  # SSH key pair — never use plain passwords in code
     )
     create_res = ecs_client.create_instance(create_req)
     instance_id = create_res.body.instance_id

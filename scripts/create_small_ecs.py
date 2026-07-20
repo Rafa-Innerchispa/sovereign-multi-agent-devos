@@ -65,8 +65,9 @@ try:
     image_id = images[0].image_id
     print(f"Using Image: {image_id} ({images[0].image_name})")
 
-    # 4. Create ECS Instance (Burstable Instance type ecs.t5-lc1m1.small or ecs.t6-c1m1.large)
+    # 4. Create ECS Instance — use key pair auth, never hardcode passwords
     instance_type = "ecs.t5-lc1m1.small"
+    key_pair = os.getenv("ALIBABA_CLOUD_KEY_PAIR_NAME")  # Set ALIBABA_CLOUD_KEY_PAIR_NAME in .env
     print(f"Creating ECS Instance of type: {instance_type}...")
     create_req = CreateInstanceRequest(
         region_id=region_id,
@@ -75,8 +76,8 @@ try:
         security_group_id=sg_id,
         vswitch_id=vswitch_id,
         instance_name="SovereignDevOpsSwarm",
-        internet_max_bandwidth_out=1,  # Expose public IP
-        password="PCDoctorAlibaba2026@"
+        internet_max_bandwidth_out=1,
+        key_pair_name=key_pair  # SSH key pair — set via env var
     )
     create_res = client.create_instance(create_req)
     instance_id = create_res.body.instance_id

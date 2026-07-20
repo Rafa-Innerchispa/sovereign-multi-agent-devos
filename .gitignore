@@ -1,8 +1,21 @@
 # Ignorar archivos locales de entorno y dependencias
 .env
+.env.*
+!.env.example
 venv/
 __pycache__/
 *.pyc
 *.log
 .DS_Store
 .vscode/
+
+# Claves SSH y certificados — NUNCA subir al repositorio
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+id_rsa
+id_ed25519
+*.ppk
