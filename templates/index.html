@@ -81,6 +81,9 @@
             </span>
         </div>
     </header>
+    {% if public_read_only %}
+    <aside id="public-mode-notice" role="status" class="mx-6 mt-4 p-4 border border-amber-500/40 rounded text-amber-200"></aside>
+    {% endif %}
 
     <!-- Barra de Métricas Reales de MongoDB pcdoctor_swarm -->
     <section class="bg-[#070b13] border-b border-[#1f2a3c] px-6 py-2.5 text-xs flex flex-wrap gap-4 items-center justify-between">
@@ -347,6 +350,7 @@
         }
 
         function setLanguage(lang) {
+            document.documentElement.lang = lang;
             currentLang = lang;
             const t = translations[lang];
             
@@ -398,10 +402,37 @@
             }
         }
 
+        {% if public_read_only %}
+        function applyPublicState(lang) {
+            const es = lang === 'es';
+            const text = es ? 'Vista pública de solo lectura. La ejecución, la inferencia y los registros privados están deshabilitados hasta disponer de autenticación. Esta vista no certifica actividad ni resultados actuales.' : 'Public read-only view. Execution, inference and private logs are disabled pending authentication. This view does not certify current activity or results.';
+            safeSetText('public-mode-notice', text);
+            safeSetText('server-status', es ? 'Vista pública' : 'Public view');
+            safeSetText('qwen-status', es ? 'Inferencia deshabilitada' : 'Inference disabled');
+            safeSetText('metrics-agents-count', es ? 'Agentes: no verificados' : 'Agents: not verified');
+            safeSetText('metrics-ports-count', es ? 'Puertos: no verificados' : 'Ports: not verified');
+            safeSetText('ws-indicator', es ? 'REGISTROS PRIVADOS' : 'PRIVATE LOGS');
+            safeSetText('title-sockets', es ? 'TELEMETRÍA PRIVADA' : 'PRIVATE TELEMETRY');
+            safeSetText('live-ports-container', es ? 'La telemetría requiere un acceso protegido.' : 'Telemetry requires protected access.');
+            safeSetText('real-logs-container', es ? 'No se muestran registros privados ni datos históricos como actividad actual.' : 'Private logs and historical records are not presented as current activity.');
+            safeSetText('live-port-pills', '');
+            safeSetText('empty-message', es ? 'Sin sesión operativa. No se ha ejecutado ninguna misión.' : 'No operational session. No mission has been executed.');
+            safeSetText('desc-purpose-1', es ? 'Arquitectura SRE colaborativa con aprobación humana. Las operaciones no están disponibles en esta vista pública.' : 'Collaborative SRE architecture with human approval. Operations are not available in this public view.');
+            safeSetText('desc-purpose-2', es ? 'Ejemplos de capacidades; no son pruebas en ejecución:' : 'Capability examples; not running tests:');
+            safeSetText('btn-text', es ? 'DESHABILITADO' : 'DISABLED');
+            for (const id of ['cmd-input', 'send-btn', 'mic-btn']) {
+                const el = document.getElementById(id); if (el) { el.disabled = true; el.setAttribute('aria-disabled','true'); }
+            }
+            for (const el of document.querySelectorAll('[id^="lbl-bench-"] + strong')) el.textContent = es ? 'No medido en esta vista' : 'Not measured in this view';
+        }
+        const publicSetLanguage = setLanguage;
+        setLanguage = function(lang) { publicSetLanguage(lang); applyPublicState(lang); };
+        {% endif %}
         function setQuery(query) {
             cmdInput.value = query;
         }
 
+        {% if not public_read_only %}
         // Cargar métricas reales de MongoDB pcdoctor_swarm
         async function loadRealTimeMetrics() {
             try {
@@ -640,6 +671,9 @@
         loadRealTimeMetrics();
         // Recargar métricas reales en bucle continuo cada 10 segundos
         setInterval(loadRealTimeMetrics, 10000);
+        {% else %}
+        setLanguage('en');
+        {% endif %}
     </script>
 </body>
 </html>
